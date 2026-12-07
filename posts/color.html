@@ -1,0 +1,155 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="author" content="Sakura" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="与其堆砌调色板，不如把一个颜色用到极致。"
+    />
+    <title>色彩的克制：一个主色如何走完全场 · Sakura</title>
+    <link rel="stylesheet" href="../css/style.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='40' fill='%230071e3'/></svg>"
+    />
+  </head>
+  <body>
+    <nav class="nav" aria-label="主导航">
+      <div class="nav-inner">
+        <a href="../index.html" class="nav-logo">
+          <span class="dot" aria-hidden="true"></span>
+          Aurora
+        </a>
+        <button
+          class="nav-toggle"
+          aria-label="打开菜单"
+          aria-expanded="false"
+          aria-controls="nav-menu"
+        >
+          <span></span>
+        </button>
+        <ul class="nav-links" id="nav-menu">
+          <li><a href="../index.html">首页</a></li>
+          <li><a href="../blog.html" aria-current="page">文章</a></li>
+          <li><a href="../about.html">关于</a></li>
+        </ul>
+      </div>
+    </nav>
+
+    <article>
+      <header class="article-hero">
+        <div class="breadcrumb">
+          <a href="../blog.html">文章</a>
+          <span aria-hidden="true">/</span>
+          <span>设计</span>
+        </div>
+        <h1>色彩的克制：一个主色如何走完全场</h1>
+        <p class="article-lead">
+          与其堆砌调色板，不如把一个颜色用到极致。谈谈如何用最少的颜色建立完整的情绪与层级。
+        </p>
+        <div class="article-meta">
+          <div class="author-avatar" aria-hidden="true">S</div>
+          <span>Sakura</span>
+          <span>·</span>
+          <time datetime="2026-10-12">2026年10月12日</time>
+          <span>·</span>
+          <span>5 分钟阅读</span>
+        </div>
+      </header>
+
+      <div class="article-cover" aria-hidden="true" style="background: linear-gradient(135deg, #fa709a 0%, #fee140 100%)">
+        <span class="cover-label">◐</span>
+      </div>
+
+      <div class="prose">
+        <p class="lead">
+          许多界面「花」，不是因为颜色多，而是因为<strong>没有主人色</strong>。每个模块各说各话，品牌就散了。
+        </p>
+
+        <h2>1 + N 的配色结构</h2>
+        <ul>
+          <li><strong>1 个主色</strong>：链接、按钮、强调——品牌识别</li>
+          <li><strong>N 个中性色</strong>：文字、边框、背景——承载 90% 的界面</li>
+        </ul>
+        <p>
+          本博客只有蓝（<code>#0071e3</code>）与一组灰阶。渐变封面是主色的延伸，不是新颜色。
+        </p>
+
+        <h2>深色模式不是反色</h2>
+        <p>
+          深色模式下，主色应适当提亮（如 <code>#2997ff</code>），背景用近黑而非纯灰，文字用 <code>#f5f5f7</code>
+          而非纯白——降低眩光，保持高级感。
+        </p>
+
+        <h2>语义色留给状态</h2>
+        <p>
+          成功、警告、错误只在必要时出现。日常界面里满屏红黄绿，等于把「重要」变得廉价。
+        </p>
+
+        <blockquote>
+          颜色用得越少，每一次出现就越有分量。
+        </blockquote>
+
+        <h2>结语</h2>
+        <p>
+          定一个主色，写进变量，全站只问一句：「这是主色该出现的地方吗？」多数争议会迎刃而解。
+        </p>
+
+        <hr />
+        <p>
+          <em>相关阅读：</em>
+          <a href="simplicity.html">少即是多</a> ·
+          <a href="typography.html">字体的呼吸感</a>
+        </p>
+      </div>
+    </article>
+
+    <footer class="footer">
+      <div class="container">
+        <div class="footer-inner">
+          <div class="footer-brand">
+            <div class="logo">
+              <span class="dot" aria-hidden="true"></span>
+              Aurora
+            </div>
+            <p>由 Sakura 维护。设计、逆向与生活中值得被留存的片段。</p>
+          </div>
+          <div class="footer-links">
+            <div class="footer-col">
+              <h4>导航</h4>
+              <ul>
+                <li><a href="../index.html">首页</a></li>
+                <li><a href="../blog.html">文章</a></li>
+                <li><a href="../about.html">关于</a></li>
+              </ul>
+            </div>
+            <div class="footer-col">
+              <h4>主题</h4>
+              <ul>
+                <li><a href="../blog.html">设计</a></li>
+                <li><a href="../blog.html">思考</a></li>
+                <li><a href="../blog.html">工具</a></li>
+              </ul>
+            </div>
+            <div class="footer-col">
+              <h4>社交</h4>
+              <ul>
+                <li><a href="https://github.com/mikasakura" target="_blank" rel="noopener noreferrer">GitHub</a></li>
+                
+                <li><a href="feed.xml">RSS</a></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+        <div class="footer-bottom">
+          <span>© 2026 Sakura · Aurora. 保留所有权利。</span>
+          <span>用 ♥ 与静态页面构建</span>
+        </div>
+      </div>
+    </footer>
+
+    <script src="../js/main.js"></script>
+  </body>
+</html>

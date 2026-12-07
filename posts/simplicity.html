@@ -1,0 +1,172 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="author" content="Sakura" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="真正高级的界面，往往不是堆砌效果，而是敢于删减。"
+    />
+    <title>少即是多：如何用减法做设计 · Sakura</title>
+    <link rel="stylesheet" href="../css/style.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='40' fill='%230071e3'/></svg>"
+    />
+  </head>
+  <body>
+    <nav class="nav" aria-label="主导航">
+      <div class="nav-inner">
+        <a href="../index.html" class="nav-logo">
+          <span class="dot" aria-hidden="true"></span>
+          Aurora
+        </a>
+        <button
+          class="nav-toggle"
+          aria-label="打开菜单"
+          aria-expanded="false"
+          aria-controls="nav-menu"
+        >
+          <span></span>
+        </button>
+        <ul class="nav-links" id="nav-menu">
+          <li><a href="../index.html">首页</a></li>
+          <li><a href="../blog.html" aria-current="page">文章</a></li>
+          <li><a href="../about.html">关于</a></li>
+        </ul>
+      </div>
+    </nav>
+
+    <article>
+      <header class="article-hero">
+        <div class="breadcrumb">
+          <a href="../blog.html">文章</a>
+          <span aria-hidden="true">/</span>
+          <span>设计</span>
+        </div>
+        <h1>少即是多：如何用减法做设计</h1>
+        <p class="article-lead">
+          真正高级的界面，往往不是堆砌效果，而是敢于删减。本文分享在产品与视觉中实践「留白」的几个原则——从信息层级到动效节奏，让注意力回到内容本身。
+        </p>
+        <div class="article-meta">
+          <div class="author-avatar" aria-hidden="true">S</div>
+          <span>Sakura</span>
+          <span>·</span>
+          <time datetime="2026-12-01">2026年12月1日</time>
+          <span>·</span>
+          <span>8 分钟阅读</span>
+        </div>
+      </header>
+
+      <div class="article-cover" aria-hidden="true">
+        <span class="cover-label">Aa</span>
+      </div>
+
+      <div class="prose">
+        <p class="lead">
+          Dieter Rams 说：「Good design is as little design as possible.」这句话在今天依然锋利——当组件库、设计系统、动效规范越来越厚，我们更需要回答：什么可以拿掉？
+        </p>
+
+        <h2>减法不是偷懒，是判断</h2>
+        <p>
+          删掉一个元素，意味着你必须清楚它存在的理由。按钮为什么在这里？这行说明是否多余？阴影是为了层次，还是只是为了「看起来高级」？
+        </p>
+        <p>
+          做加法时，责任被摊薄；做减法时，每一处留白都在替你说话。高级感往往来自这种<strong>被审视过的克制</strong>。
+        </p>
+
+        <blockquote>
+          Perfection is achieved, not when there is nothing more to add, but
+          when there is nothing left to take away.
+        </blockquote>
+
+        <h2>三个可执行的减法原则</h2>
+
+        <h3>1. 一个时刻只问一件事</h3>
+        <p>
+          首页不该同时推销五件事。把次要入口收进次级导航，把 CTA
+          收敛成一个主按钮。用户的眼睛需要落点，而不是选择题。
+        </p>
+
+        <h3>2. 用层级代替装饰</h3>
+        <p>
+          颜色、字号、字重、间距——四者足够建立层级。在加圆角、加渐变、加描边之前，先问：现有层级是否已经说清楚了主次？
+        </p>
+
+        <h3>3. 动效要有呼吸</h3>
+        <p>
+          动效的作用是引导与反馈，不是表演。苹果式的过渡通常只有位移、透明度与轻微缩放，时长在 200–500ms
+          之间，缓动自然。能一帧说清的，不要三段动画。
+        </p>
+
+        <h2>一份减法清单</h2>
+        <ul>
+          <li>删掉没有点击行为的「假按钮」</li>
+          <li>合并语义重复的入口</li>
+          <li>把说明文字折叠进 Tooltip 或详情</li>
+          <li>统一圆角与阴影，避免「每个卡片一种风格」</li>
+          <li>检查对比度：装饰色是否在抢正文的戏？</li>
+        </ul>
+
+        <h2>结语</h2>
+        <p>
+          减法最难的部分不是技巧，而是取舍的勇气。下次打开设计稿时，不妨先试着<strong>删掉三样东西</strong>——往往比再加三个组件更接近本质。
+        </p>
+
+        <hr />
+        <p>
+          <em>相关阅读：</em>
+          <a href="typography.html">字体的呼吸感</a> ·
+          <a href="color.html">色彩的克制</a>
+        </p>
+      </div>
+    </article>
+
+    <footer class="footer">
+      <div class="container">
+        <div class="footer-inner">
+          <div class="footer-brand">
+            <div class="logo">
+              <span class="dot" aria-hidden="true"></span>
+              Aurora
+            </div>
+            <p>由 Sakura 维护。设计、逆向与生活中值得被留存的片段。</p>
+          </div>
+          <div class="footer-links">
+            <div class="footer-col">
+              <h4>导航</h4>
+              <ul>
+                <li><a href="../index.html">首页</a></li>
+                <li><a href="../blog.html">文章</a></li>
+                <li><a href="../about.html">关于</a></li>
+              </ul>
+            </div>
+            <div class="footer-col">
+              <h4>主题</h4>
+              <ul>
+                <li><a href="../blog.html">设计</a></li>
+                <li><a href="../blog.html">思考</a></li>
+                <li><a href="../blog.html">工具</a></li>
+              </ul>
+            </div>
+            <div class="footer-col">
+              <h4>社交</h4>
+              <ul>
+                <li><a href="https://github.com/mikasakura" target="_blank" rel="noopener noreferrer">GitHub</a></li>
+                
+                <li><a href="feed.xml">RSS</a></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+        <div class="footer-bottom">
+          <span>© 2026 Sakura · Aurora. 保留所有权利。</span>
+          <span>用 ♥ 与静态页面构建</span>
+        </div>
+      </div>
+    </footer>
+
+    <script src="../js/main.js"></script>
+  </body>
+</html>

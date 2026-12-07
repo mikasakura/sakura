@@ -1,0 +1,66 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>Aurora · Sakura</title>
+    <link>https://sakurayan.xyz/</link>
+    <description>Sakura 的个人博客 — 设计、逆向与思考。</description>
+    <language>zh-CN</language>
+    <atom:link href="https://sakurayan.xyz/feed.xml" rel="self" type="application/rss+xml"/>
+    <item>
+      <title>小米 14 Pro 的 HDR 困境：解剖、解密与 Ultra HDR 转换</title>
+      <link>https://sakurayan.xyz/posts/xiaomi-hdr.html</link>
+      <guid>https://sakurayan.xyz/posts/xiaomi-hdr.html</guid>
+      <pubDate>Mon, 07 Dec 2026 00:00:00 +0000</pubDate>
+      <description>从 JPEG 字节级解剖、ALGO_COMMON 解密尝试，到生成增益图并封装成 ISO 21496-1。</description>
+      <author>Sakura</author>
+    </item>
+    <item>
+      <title>少即是多：如何用减法做设计</title>
+      <link>https://sakurayan.xyz/posts/simplicity.html</link>
+      <guid>https://sakurayan.xyz/posts/simplicity.html</guid>
+      <pubDate>Tue, 01 Dec 2026 00:00:00 +0000</pubDate>
+      <description>真正高级的界面，往往不是堆砌效果，而是敢于删减。</description>
+      <author>Sakura</author>
+    </item>
+    <item>
+      <title>字体的呼吸感：行高、字距与留白</title>
+      <link>https://sakurayan.xyz/posts/typography.html</link>
+      <guid>https://sakurayan.xyz/posts/typography.html</guid>
+      <pubDate>Thu, 20 Nov 2026 00:00:00 +0000</pubDate>
+      <description>好的排版让人忘记排版的存在。</description>
+      <author>Sakura</author>
+    </item>
+    <item>
+      <title>慢网页：在即时满足之外</title>
+      <link>https://sakurayan.xyz/posts/slow-web.html</link>
+      <guid>https://sakurayan.xyz/posts/slow-web.html</guid>
+      <pubDate>Sat, 08 Nov 2026 00:00:00 +0000</pubDate>
+      <description>当一切都在追求更快，我们是否忽略了「停留」的价值？</description>
+      <author>Sakura</author>
+    </item>
+    <item>
+      <title>我的 2026 写作工具链</title>
+      <link>https://sakurayan.xyz/posts/notes-tools.html</link>
+      <guid>https://sakurayan.xyz/posts/notes-tools.html</guid>
+      <pubDate>Sun, 26 Oct 2026 00:00:00 +0000</pubDate>
+      <description>从捕捉灵感到发布，一套极简却完整的写作工作流。</description>
+      <author>Sakura</author>
+    </item>
+    <item>
+      <title>色彩的克制：一个主色如何走完全场</title>
+      <link>https://sakurayan.xyz/posts/color.html</link>
+      <guid>https://sakurayan.xyz/posts/color.html</guid>
+      <pubDate>Tue, 12 Oct 2026 00:00:00 +0000</pubDate>
+      <description>与其堆砌调色板，不如把一个颜色用到极致。</description>
+      <author>Sakura</author>
+    </item>
+    <item>
+      <title>深度阅读的回归</title>
+      <link>https://sakurayan.xyz/posts/reading.html</link>
+      <guid>https://sakurayan.xyz/posts/reading.html</guid>
+      <pubDate>Wed, 30 Sep 2026 00:00:00 +0000</pubDate>
+      <description>在碎片信息洪流中，重建长时间专注阅读的能力。</description>
+      <author>Sakura</author>
+    </item>
+  </channel>
+</rss>

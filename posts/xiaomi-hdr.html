@@ -1,0 +1,716 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="author" content="Sakura" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="小米 14 Pro 的 HDR 为什么只有相册能看？从 JPEG 解剖、ALGO_COMMON 解密尝试，到生成增益图并封装成 ISO 21496-1 Ultra HDR 的完整过程与代码。"
+    />
+    <title>小米 14 Pro 的 HDR 困境：解剖、解密与 Ultra HDR 转换 · Sakura</title>
+    <link rel="stylesheet" href="../css/style.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='40' fill='%230071e3'/></svg>"
+    />
+  </head>
+  <body>
+    <nav class="nav" aria-label="主导航">
+      <div class="nav-inner">
+        <a href="../index.html" class="nav-logo">
+          <span class="dot" aria-hidden="true"></span>
+          Aurora
+        </a>
+        <button
+          class="nav-toggle"
+          aria-label="打开菜单"
+          aria-expanded="false"
+          aria-controls="nav-menu"
+        >
+          <span></span>
+        </button>
+        <ul class="nav-links" id="nav-menu">
+          <li><a href="../index.html">首页</a></li>
+          <li><a href="../blog.html" aria-current="page">文章</a></li>
+          <li><a href="../about.html">关于</a></li>
+        </ul>
+      </div>
+    </nav>
+
+    <article>
+      <header class="article-hero">
+        <div class="breadcrumb">
+          <a href="../blog.html">文章</a>
+          <span aria-hidden="true">/</span>
+          <span>逆向</span>
+        </div>
+        <h1>小米 14 Pro 的 HDR 困境：解剖、解密与 Ultra HDR 转换</h1>
+        <p class="article-lead">
+          为什么同一张照片，只有小米相册「亮得起来」？本文记录从 JPEG 字节级解剖、ALGO_COMMON
+          解密尝试，到最终生成增益图并封装成 Google Ultra HDR（ISO 21496-1）的全过程，附可运行代码。
+        </p>
+        <div class="article-meta">
+          <div class="author-avatar" aria-hidden="true">S</div>
+          <span>Sakura</span>
+          <span>·</span>
+          <time datetime="2026-12-07">2026年12月7日</time>
+          <span>·</span>
+          <span>18 分钟阅读</span>
+        </div>
+      </header>
+
+      <div class="article-cover" aria-hidden="true" style="background: linear-gradient(135deg, #0071e3 0%, #5856d6 55%, #af52de 100%)">
+        <span class="cover-label">HDR</span>
+      </div>
+
+      <div class="prose">
+        <p class="lead">
+          手机是小米 14 Pro。在相册里，逆光照片的高光会「炸」出来，像真正的 HDR；
+          分享到别的 App，或者用 Google Photos 打开，就变回一张普通 SDR。
+          这不是错觉——小米 14 Pro 的 HDR 是<strong>私有方案</strong>，不是 Google 的 Ultra HDR。
+        </p>
+
+        <p>
+          于是有了这个项目：搞清楚小米把 HDR 数据藏在哪、能不能解出来、解不出来又怎么转成全 App
+          都认的标准格式。手机已 root，工具是 Python + 自写 DEX 反汇编 + libultrahdr 对照。
+        </p>
+
+        <h2>一、问题本质：增益图与 Ultra HDR</h2>
+
+        <p>
+          现代手机 HDR 照片的主流做法不是拍两张曝光，而是在 SDR 主图旁边藏一张
+          <strong>增益图（gain map）</strong>：主图保证兼容性，增益图告诉显示器「哪些像素该提亮多少」。
+        </p>
+
+        <p>Google 的 <strong>Ultra HDR</strong>（JPEG_R，现已进入 ISO 21496-1）约定：</p>
+
+        <ul>
+          <li>主图是普通 JPEG，任何 App 都能看</li>
+          <li>MPF（Multi-Picture Format）索引指向第二张图</li>
+          <li>第二张图是灰度增益图 JPEG</li>
+          <li>ISO 21496-1 APP2 元数据描述 headroom、gamma、boost 范围</li>
+        </ul>
+
+        <p>
+          支持这套标准的 App（Google Photos、Chrome、部分社交客户端）读到增益图就开 HDR；
+          不支持的就只显示 SDR 主图——这正是我们想要的降级行为。
+        </p>
+
+        <p>
+          小米的问题是：<strong>拍出来的文件里没有这套结构</strong>。相册之所以有 HDR 效果，
+          是因为它认识小米自己的元数据，并在显示时做色调映射（tone mapping）。
+        </p>
+
+        <h2>二、解剖：一张小米 HDR 照片里有什么</h2>
+
+        <p>先写了最朴素的 JPEG 段扫描器，把 12 张样本和后面全量 1807 张照片的结构摸清楚。</p>
+
+        <pre><code>"""JPEG 段扫描：打印所有 APPn 标记、找 XMP / MPF / 二级 FFD8。"""
+import struct
+from pathlib import Path
+
+
+def read_segments(path):
+    data = Path(path).read_bytes()
+    if data[:2] != b"\xff\xd8":
+        print("Not a JPEG")
+        return
+
+    pos, segments = 2, []
+    while pos &lt; len(data) - 1:
+        if data[pos] != 0xFF:
+            break
+        marker = data[pos + 1]
+        if marker == 0xD8 or marker == 0xD9 or 0xD0 &lt;= marker &lt;= 0xD7:
+            pos += 2
+            continue
+        if marker == 0xDA:  # SOS —— 到熵编码数据了
+            segments.append(("SOS", pos, len(data) - pos))
+            break
+        length = struct.unpack("&gt;H", data[pos + 2 : pos + 4])[0]
+        segments.append((f"FF{marker:02X}", pos, length))
+        pos += 2 + length
+
+    for marker, offset, length in segments:
+        print(f"{marker}  offset={offset}  size={length}")
+
+    # 数一数文件里有几个 JPEG 起始（FFD8），有没有内嵌第二张图
+    starts, i = [], 0
+    while True:
+        i = data.find(b"\xff\xd8", i)
+        if i &lt; 0:
+            break
+        starts.append(i)
+        i += 2
+    print(f"FFD8 at: {starts}  file={len(data)} bytes")</code></pre>
+
+        <p>典型小米相机 JPEG 的结构长这样：</p>
+
+        <pre><code>JPEG 照片
+├── EXIF MakerNote（约 76 字节）
+│     "Xiaomi\x00\x01" + MM + 5 条 IFD 记录
+│     tag1=0x00010001  疑为 HDR 1.1 版本
+│     tag2=0/1          HDR 使能（off=0, auto/on=1）✓
+│     tag3=100~361      capture_type
+│     tag4=浮点 ~237    疑为 lunx 亮度
+│     tag5=2/3/8        ardc
+├── APP3  ALGO_COMMON   22~28KB，熵 ≈ 7.99（像加密）
+├── APP4  XIAOMI_CUSTOMIZE  设备 JSON
+├── APP5  CLOUD_WATER   内嵌 ZIP 水印配置
+├── XMP   madrid_image  type=701, offset/length（样本里是 0/0）
+└── 主图 SDR JPEG 熵数据 → EOI
+     ✗ 无 hdrgm XMP
+     ✗ 无 MPF 双图
+     ✗ 无 xmend / EOI 后附加增益图</code></pre>
+
+        <p>解析 MakerNote 的核心逻辑：</p>
+
+        <pre><code>def parse_exif_makernote(data):
+    # 找 APP1 Exif
+    pos = 2
+    exif = None
+    while pos &lt; len(data) - 1:
+        if data[pos] != 0xFF:
+            break
+        marker = data[pos + 1]
+        if marker == 0xDA:
+            break
+        length = struct.unpack("&gt;H", data[pos + 2 : pos + 4])[0]
+        payload = data[pos + 4 : pos + 2 + length]
+        if marker == 0xE1 and payload.startswith(b"Exif\x00\x00"):
+            exif = payload[6:]  # 去掉 "Exif\0\0"
+            break
+        pos += 2 + length
+
+    endian = exif[:2]
+    fmt = "&lt;" if endian == b"II" else "&gt;"
+    ifd0_off = struct.unpack_from(fmt + "I", exif, 4)[0]
+
+    def read_ifd(off):
+        count = struct.unpack_from(fmt + "H", exif, off)[0]
+        entries = {}
+        for i in range(count):
+            e = off + 2 + i * 12
+            tag, typ, cnt = struct.unpack_from(fmt + "HHI", exif, e)
+            val_off = struct.unpack_from(fmt + "I", exif, e + 8)[0]
+            entries[tag] = (typ, cnt, val_off, e)
+        return entries
+
+    ifd0 = read_ifd(ifd0_off)
+    exif_ifd_off = ifd0[0x8769][2]          # Exif IFD 指针
+    entries = read_ifd(exif_ifd_off)
+    typ, cnt, val_off, e = entries[0x927C]  # MakerNote
+    mn = exif[val_off : val_off + cnt] if cnt &gt; 4 else exif[e + 8 : e + 8 + cnt]
+
+    if mn[:6] == b"Xiaomi":
+        print(">>> XIAOMI HDR MAKERNOTE <<<")
+        # 后续按 5 条 IFD 记录拆 tag1..tag5</code></pre>
+
+        <p>
+          批量解析后确认：<strong>tag2 就是 HDR 开关</strong>——关 HDR 拍的是 0，开 auto
+          拍的是 1。tag3/4/5 随场景变化，对应 capture_type、亮度、ardc。
+        </p>
+
+        <h2>三、解密尝试：ALGO_COMMON 是不是增益图？</h2>
+
+        <p>
+          最初的直觉是：APP3 里那 22–28KB 高熵数据，很可能就是加密后的增益图像素。
+          依据有两条：
+        </p>
+
+        <ol>
+          <li>字节熵接近 8.0，像密文</li>
+          <li>相册 Rust 引擎 <code>libhyper_image.so</code> 里有
+            <code>c_set_gallery_aes_key</code>、<code>cipher.rs</code>、16 字节 IV/key 等字符串</li>
+        </ol>
+
+        <p>从 <code>libhyper_image.so</code> 抠出来的关键日志串：</p>
+
+        <pre><code>HDR type=ISO 21496-1 (JPEG APP2)
+HDR type=Adobe Gain Map (XMP Version)
+HDR type=Apple Gain Map (XMP HDRGainMapVersion)
+HDR type=Xiaomi HDR 1.0 (MakerNote)  ardc=, lunx=, capture_type=
+HDR type=Xiaomi HDR 1.1 (MakerNote)  major_version=, v1.1 enable=
+is_hdr_1: not start with header Xiaomi
+HDR gain map selected: offset=, length=
+encode_hdr_image_data / Adding ISO GainMap Signature
+c_set_gallery_aes_key</code></pre>
+
+        <p>
+          这说明相册<strong>同时支持</strong> ISO 标准增益图和小米私有 MakerNote 参数，
+          而且自带 ISO 21496-1 编码能力。AES 密钥由 Java/Flutter 侧注入——root 下理论上可以 hook
+          <code>c_set_gallery_aes_key</code> 把密钥拿出来，再解开 ALGO_COMMON 验证。
+        </p>
+
+        <p>但真正的判决性证据来自<strong>相关性分析</strong>，不是解密本身：</p>
+
+        <blockquote>
+          ALGO_COMMON 的体积与 HDR 开关无关（关 HDR 也有 22~28KB）。
+          如果它是增益图，关掉 HDR 时不该还在。
+        </blockquote>
+
+        <p>再加上全量扫描 1807 张照片：</p>
+
+        <pre><code># 全量扫描结论（scan_out.txt 摘要）
+xmend          : 1807 张全部没有 → 机制排除
+ffd9 结尾正常   : 1318 张
+MVIMG 异常尾    : 471 张 = 动态照片视频尾（正常）
+IMG_ 未编辑尾   : 3 张（动态照片 HEVC / 水印 PNG / 疑编辑备份）
+hdrgm / MPF     : 0 张
+标准增益图      : 0 张</code></pre>
+
+        <p>
+          <strong>定案：小米 14 Pro 原生相机照片里没有存储式增益图。</strong>
+          相册的「HDR 效果」= 读 MakerNote 参数 → 在 HDR 屏上做色调映射「演」出来的。
+          ALGO_COMMON 更像是常驻算法数据（深度/人像/画质参数之类），不是可直接抽出来的 gainmap 像素。
+        </p>
+
+        <p>
+          这意味着<strong>没有现成的图可以「解密转换」</strong>。路线必须改成：
+          从 SDR 主图 + MakerNote 参数<strong>生成</strong>增益图，再按标准封装。
+        </p>
+
+        <h2>四、转换方案：生成增益图 + Ultra HDR 封装</h2>
+
+        <p>整体流水线：</p>
+
+        <pre><code>小米 JPEG
+  │  ① 确认是小米相机产物（Xiaomi / ALGO_COMMON 标记）
+  │  ② 已含 ISO 命名空间？是 → 跳过
+  ▼
+解码 SDR（可降采样）
+  │  ③ 按亮度算 gainmap：亮部平滑 boost 到 +2EV，阴影不动
+  ▼
+灰度增益图 JPEG（约 1/2 或 1/4 分辨率）
+  │  ④ 原样保留主图像素，只改容器：
+  │      主图 APP2 ISO 版本块 + MPF 索引
+  │      文件尾追加：SOI + APP2 ISO 元数据 + 增益图 JPEG（去 SOI）
+  ▼
+Ultra HDR (ISO 21496-1) JPEG
+  │  ⑤ libultrahdr / 系统 ImageDecoder 校验
+  ▼
+全 App 可识别的 HDR 照片</code></pre>
+
+        <h3>4.1 生成增益图</h3>
+
+        <p>增益语义（gamma=1、offset=0 时，经 libultrahdr 实测标定）：</p>
+
+        <pre><code>gain(v) = 2^( min + (max − min) × (v / 255) )
+# v=255 时增益 = 2^max；我们取 max=2 → 亮部最高 +2EV（4 倍）</code></pre>
+
+        <p>Python 原型（高光加权 smoothstep）：</p>
+
+        <pre><code>import io
+import numpy as np
+from PIL import Image
+
+
+def smoothstep(a, b, x):
+    t = np.clip((x - a) / (b - a), 0.0, 1.0)
+    return t * t * (3.0 - 2.0 * t)
+
+
+def make_gainmap_jpeg(sdr: Image.Image, max_stops=2.0, scale=2, quality=92):
+    """亮部加权增益图：log2 gain 随亮度平滑升到 max_stops。"""
+    img = sdr.convert("RGB")
+    w, h = img.size
+    gw, gh = max(1, w // scale), max(1, h // scale)
+    small = np.asarray(
+        img.resize((gw, gh), Image.BILINEAR), dtype=np.float32
+    ) / 255.0
+    luma = 0.2126 * small[..., 0] + 0.7152 * small[..., 1] + 0.0722 * small[..., 2]
+    stops = max_stops * smoothstep(0.40, 1.00, luma)
+    v = np.clip(np.round(255.0 * stops / max_stops), 0, 255).astype(np.uint8)
+    gimg = Image.fromarray(v, mode="L")
+    buf = io.BytesIO()
+    gimg.save(buf, "JPEG", quality=quality)
+    return buf.getvalue()</code></pre>
+
+        <p>Java / Android 端等价实现（模块里用的版本）：</p>
+
+        <pre><code>public final class GainmapBuilder {
+    private static final float START = 0.40f;
+    private static final float END = 1.00f;
+
+    public static byte[] buildGainmapJpeg(Bitmap sdr, float maxStops, int q) {
+        int gw = Math.max(1, sdr.getWidth() / 2);
+        int gh = Math.max(1, sdr.getHeight() / 2);
+        Bitmap small = Bitmap.createScaledBitmap(sdr, gw, gh, true);
+        int[] px = new int[gw * gh];
+        small.getPixels(px, 0, gw, 0, 0, gw, gh);
+
+        int[] out = new int[gw * gh];
+        int[] curve = buildCurve(maxStops);
+        for (int i = 0; i &lt; px.length; i++) {
+            int c = px[i];
+            float luma = (0.2126f * ((c &gt;&gt; 16) &amp; 0xFF)
+                    + 0.7152f * ((c &gt;&gt; 8) &amp; 0xFF)
+                    + 0.0722f * (c &amp; 0xFF)) / 255f;
+            int v = curve[Math.round(luma * 255f)];
+            out[i] = 0xFF000000 | (v &lt;&lt; 16) | (v &lt;&lt; 8) | v;
+        }
+        Bitmap gm = Bitmap.createBitmap(gw, gh, Bitmap.Config.ARGB_8888);
+        gm.setPixels(out, 0, gw, 0, 0, gw, gh);
+        ByteArrayOutputStream bos = new ByteArrayOutputStream(64 * 1024);
+        gm.compress(Bitmap.CompressFormat.JPEG, q, bos);
+        gm.recycle();
+        return bos.toByteArray();
+    }
+
+    /** 256 级查找表：luma → gain-map 码值 0..255 */
+    static int[] buildCurve(float maxStops) {
+        int[] curve = new int[256];
+        for (int i = 0; i &lt; 256; i++) {
+            float luma = i / 255f;
+            float t = (luma - START) / (END - START);
+            t = t &lt; 0f ? 0f : (t &gt; 1f ? 1f : t);
+            float smooth = t * t * (3f - 2f * t);
+            curve[i] = Math.round(255f * smooth);
+        }
+        return curve;
+    }
+}</code></pre>
+
+        <h3>4.2 正确的容器格式（踩过的坑）</h3>
+
+        <p>第一版封装器被 libultrahdr 直接拒收：</p>
+
+        <pre><code>ultrahdr_check: False
+ultrahdr_decode_jpeg: FAIL → 'received no valid buffer to parse gainmap metadata'</code></pre>
+
+        <p>对照 Google libultrahdr 2.0.2 源码，踩了三个坑：</p>
+
+        <ol>
+          <li>
+            <strong>缺 ISO 21496-1 APP2 元数据块</strong>。
+            现在的解码器只认 <code>urn:iso:std:iso:ts:21496:-1</code>，
+            光有 XMP <code>hdrgm</code> 不够。
+          </li>
+          <li>
+            <strong>MPF 标签用错</strong>：<code>0xB000</code> 是版本号（值 <code>"0100"</code>），
+            真正的 MP Entry 偏移标签是 <code>0xB002</code>。把版本当索引，整表错位。
+          </li>
+          <li>
+            <strong>MPF 偏移基准错了</strong>：Individual Image 的 offset 相对
+            <strong>TIFF 头</strong>（<code>"MPF\0"</code> 之后那一字节），不是文件开头。
+          </li>
+        </ol>
+
+        <p>修正后的文件布局（与 libultrahdr 输出逐字节对齐验证过）：</p>
+
+        <pre><code>JPEG:
+  SOI
+  EXIF / ICC / 原图其它 APP 段（原样保留）
+  APP2  ISO 21496-1   ← 仅 4 字节 0x00000000（version）
+  APP2  MPF
+  ... 原图熵编码数据 ... EOI     ← 主图结束（SDR 像素一个字节没动）
+  增益图段:
+    SOI
+    APP2  ISO 21496-1  ← 完整元数据（61 字节）
+    增益图 JPEG 数据（去掉它自己的 SOI）</code></pre>
+
+        <p>ISO 21496-1 元数据（单通道 full 格式，61 字节）：</p>
+
+        <pre><code>u16 min_version = 0
+u16 writer_version = 0
+u8  flags = 0x40          # use_base_color_space
+7 × (i32 numerator, u32 denominator = 1_000_000):
+    base_hdr_headroom(log2)       # 0
+    alternate_hdr_headroom(log2)  # max_stops，如 2.0
+    gain_map_min(log2)            # 0
+    gain_map_max(log2)            # 2.0 → boost 4.0
+    gamma                         # 1.0
+    base_offset(SDR)              # 0
+    alternate_offset(HDR)         # 0</code></pre>
+
+        <h3>4.3 参考封装器（Python）</h3>
+
+        <pre><code>"""正确版 Ultra HDR / ISO 21496-1 封装器（参考实现）。"""
+import struct
+
+ISO_NS = b"urn:iso:std:iso:ts:21496:-1\x00"
+MPF_SIG = b"MPF\x00"
+FLAG_USE_BASE_COLOR_SPACE = 0x40
+DEN = 1_000_000
+
+
+def _ufrac(v):
+    n = max(0, min(0xFFFFFFFF, round(v * DEN)))
+    return struct.pack("&gt;II", n, DEN)
+
+
+def _sfrac(v):
+    n = max(-0x80000000, min(0x7FFFFFFF, round(v * DEN)))
+    return struct.pack("&gt;iI", n, DEN)
+
+
+def build_iso_metadata(*, gainmap_min_log2, gainmap_max_log2, gamma=1.0,
+                       base_offset=0.0, alternate_offset=0.0,
+                       base_headroom_log2=0.0, alternate_headroom_log2=0.0):
+    flags = FLAG_USE_BASE_COLOR_SPACE
+    out = bytearray()
+    out += struct.pack("&gt;HHB", 0, 0, flags)
+    out += _ufrac(base_headroom_log2)
+    out += _ufrac(alternate_headroom_log2)
+    out += _sfrac(gainmap_min_log2)
+    out += _sfrac(gainmap_max_log2)
+    out += _ufrac(gamma)
+    out += _sfrac(base_offset)
+    out += _sfrac(alternate_offset)
+    return bytes(out)
+
+
+def build_mpf(primary_size, secondary_size, secondary_offset):
+    """86 字节 MPF payload：大端 TIFF，两条 MP Entry。"""
+    mp = bytearray()
+    mp += MPF_SIG
+    mp += b"MM" + struct.pack("&gt;H", 0x002A) + struct.pack("&gt;I", 8)
+    mp += struct.pack("&gt;H", 3)
+    # 关键：0xB000=版本, 0xB001=图数, 0xB002=MP Entry 偏移
+    mp += struct.pack("&gt;HHI", 0xB000, 7, 4) + b"0100"
+    mp += struct.pack("&gt;HHI", 0xB001, 4, 1) + struct.pack("&gt;I", 2)
+    mp += struct.pack("&gt;HHI", 0xB002, 7, 32) + struct.pack("&gt;I", 50)
+    mp += struct.pack("&gt;I", 0)  # next IFD
+    # entry0: 主图
+    mp += struct.pack("&gt;I", 0x00030000)
+    mp += struct.pack("&gt;II", primary_size, 0) + b"\x00\x00\x00\x00"
+    # entry1: 增益图 —— offset 相对 TIFF 头，不是文件头！
+    mp += struct.pack("&gt;I", 0x00000000)
+    mp += struct.pack("&gt;II", secondary_size, secondary_offset) + b"\x00\x00\x00\x00"
+    assert len(mp) == 86
+    return bytes(mp)
+
+
+def pack_ultrahdr(base_jpeg, gainmap_jpeg, *, gainmap_max_log2=2.0, gamma=1.0):
+    segs, sos, eoi = split_jpeg(base_jpeg)
+    kept = [s for s in segs
+            if not (s.marker == 0xE2 and (s.payload.startswith(ISO_NS)
+                                          or s.payload.startswith(MPF_SIG)))]
+    entropy = base_jpeg[sos : eoi + 2]
+
+    iso_meta = build_iso_metadata(
+        gainmap_min_log2=0.0, gainmap_max_log2=gainmap_max_log2,
+        gamma=gamma, alternate_headroom_log2=gainmap_max_log2)
+    iso_meta_seg = app_segment(0xE2, ISO_NS + iso_meta)
+    iso_ver_seg = app_segment(0xE2, ISO_NS + b"\x00\x00\x00\x00")
+
+    # 增益图段：SOI + ISO 元数据 + 增益图 JPEG（去掉自带 SOI）
+    secondary = b"\xff\xd8" + iso_meta_seg + gainmap_jpeg[2:]
+
+    def build(secondary_offset):
+        mpf = app_segment(0xE2, build_mpf(0, len(secondary), secondary_offset))
+        body = b"".join(s.to_bytes() for s in kept)
+        return b"\xff\xd8" + body + iso_ver_seg + mpf + entropy
+
+    probe = build(0)
+    primary_len = len(probe)
+    # MPF 段紧贴熵数据之前：ff e2 + len(2) + payload(86)
+    mpf_marker = len(probe) - len(entropy) - 4 - 86
+    assert probe[mpf_marker : mpf_marker + 2] == b"\xff\xe2"
+    tiff_start = mpf_marker + 8  # marker(2)+len(2)+"MPF\0"(4)
+    secondary_offset = primary_len - tiff_start  # ★ 相对 TIFF 头
+    final = build(secondary_offset)
+    assert len(final) == primary_len
+    return final + secondary</code></pre>
+
+        <h3>4.4 转换入口 + 校验</h3>
+
+        <pre><code>"""SDR → Ultra HDR，转完立刻用 libultrahdr 校验。"""
+from pathlib import Path
+from PIL import Image
+import uhdr_pack
+
+
+def convert(in_path, out_path, max_stops=2.0):
+    src = Path(in_path).read_bytes()
+    sdr = Image.open(io.BytesIO(src))
+    gm_jpeg = make_gainmap_jpeg(sdr, max_stops=max_stops)
+    out = uhdr_pack.pack_ultrahdr(
+        src, gm_jpeg,
+        gainmap_min_log2=0.0, gainmap_max_log2=max_stops,
+        base_headroom_log2=0.0, alternate_headroom_log2=max_stops)
+    Path(out_path).write_bytes(out)
+    print(f"{in_path} → {out_path}: {len(src)} → {len(out)} bytes")
+
+
+def verify(path, expect_stops):
+    import imagecodecs as ic
+    data = Path(path).read_bytes()
+    ok = ic.ultrahdr_check(data)          # 与 Android Gainmap 解码器同源
+    base, gm, meta = ic.ultrahdr_decode_jpeg(data)
+    print(f"  libultrahdr check : {ok}")
+    print(f"  boost max         : {float(max(meta['boostmax'])):.3f} "
+          f"(expected {2.0 ** expect_stops:.3f})")</code></pre>
+
+        <p>校验脚本本体极短：</p>
+
+        <pre><code>import imagecodecs as ic
+import sys
+from pathlib import Path
+
+for f in sys.argv[1:]:
+    data = Path(f).read_bytes()
+    print(f"===== {Path(f).name} {len(data)} bytes =====")
+    try:
+        print("  ultrahdr_check:", ic.ultrahdr_check(data))
+        print("  decode:", ic.ultrahdr_decode_jpeg(data)[0].shape)
+    except Exception as e:
+        print("  FAIL:", e)</code></pre>
+
+        <h3>4.5 Android 模块侧的转换判断</h3>
+
+        <pre><code>public static boolean convertIfNeeded(File file) {
+    byte[] data = readAll(file);
+    if (data.length &lt; 4096) return false;
+    if ((data[0] &amp; 0xFF) != 0xFF || (data[1] &amp; 0xFF) != 0xD8) return false;
+    if (indexOf(data, ISO_NAMESPACE) &gt;= 0) return false;  // 已是 Ultra HDR
+    if (!isXiaomiPhoto(data)) return false;               // 只动小米相机产物
+
+    BitmapFactory.Options opts = new BitmapFactory.Options();
+    opts.inSampleSize = 2;                                // 增益图本来就是低分辨率
+    Bitmap sdr = BitmapFactory.decodeByteArray(data, 0, data.length, opts);
+    byte[] gainmap = GainmapBuilder.buildGainmapJpeg(sdr, 2.0f, 92);
+    sdr.recycle();
+
+    byte[] out = UltraHdrPacker.pack(data, gainmap, 2.0f);
+    writeAtomically(file, out);                           // 临时文件 + rename
+    return true;
+}
+
+static boolean isXiaomiPhoto(byte[] data) {
+    return indexOf(data, "Xiaomi".getBytes()) &gt;= 0
+        || indexOf(data, "ALGO_COMMON".getBytes()) &gt;= 0;
+}</code></pre>
+
+        <h2>五、结果</h2>
+
+        <ul>
+          <li>
+            桌面参考实现：libultrahdr 2.0.2
+            <code>ultrahdr_check → True</code>，元数据读回
+            <code>boost 4.0 / gamma 1.0 / cap 1.0..4.0</code>
+          </li>
+          <li>
+            Java 封装器与 Python 参考<strong>逐字节一致</strong>（同一输入完全相同）
+          </li>
+          <li>
+            真机（小米 14 Pro / Android 17）端到端：12MP 原片转换
+            <strong>232ms</strong>，系统 <code>ImageDecoder</code> 认
+            <code>gainmap=true</code>
+          </li>
+          <li>
+            把真机产出拉回桌面再用 libultrahdr 校验：通过；增益图约 1/4 分辨率
+          </li>
+        </ul>
+
+        <p>
+          换句话说：虽然没能从文件里「解」出小米隐藏的真增益图（因为它根本不存在），
+          但已经能<strong>生成</strong>一张视觉上接近相册 HDR 观感、格式上完全标准的
+          Ultra HDR，分享到任何支持的 App 都能亮起来。
+        </p>
+
+        <h2>六、还没做完的事</h2>
+
+        <ol>
+          <li>
+            <strong>增益曲线校准</strong>：现在是通用的「亮部 +2EV smoothstep」。
+            要贴相册观感，需要一张你认定「HDR 效果明显」的照片作基准，
+            拟合 MakerNote 的 enable / lunx / ardc / capture_type → 曲线。
+            更聪明的做法是 hook 相册渲染出的 bitmap 当「标准答案」。
+          </li>
+          <li>
+            <strong>落地方式</strong>：LSPosed hook 相机封装出口（已定位
+            <code>LZa/d.g()</code> / <code>LWa/a.f()</code>，混淆名随 ROM 变），
+            或改成独立 App + FileObserver 监听 <code>DCIM</code> 自动转换（不依赖 root，已验证可跑）。
+          </li>
+          <li>
+            <strong>MakerNote 去留</strong>：建议先保留——相册仍走小米路径，
+            避免和标准 gainmap 双重应用。
+          </li>
+        </ol>
+
+        <h2>七、小结</h2>
+
+        <p>这次逆向留下的几条经验：</p>
+
+        <ul>
+          <li>
+            <strong>高熵 ≠ 增益图</strong>。先做相关性（体积是否随开关变化），
+            再决定要不要投入解密。
+          </li>
+          <li>
+            <strong>全量扫描比抽样更硬</strong>。12 张样本只是线索，
+            1807 张「零标准增益图」才是结论。
+          </li>
+          <li>
+            <strong>对照权威实现改格式</strong>。MPF 标签、偏移基准、ISO APP2
+            缺一不可；libultrahdr 是唯一裁判。
+          </li>
+          <li>
+            <strong>解不出来就生成</strong>。目标是「全 App 显示 HDR」，
+            不是「必须用小米自己的字节」。生成 + 标准封装同样达标。
+          </li>
+        </ul>
+
+        <p>
+          代码工作区在本地 <code>uhdr/</code> 与 <code>XiaomiUltraHdr/</code>，
+          含 Python 参考实现、Java 封装器、真机探针与校验脚本。
+          下一步是拿一张相册 HDR 基准照片，把曲线从「通用 +2EV」校准成「小米味」。
+        </p>
+
+        <hr />
+        <p>
+          <em>作者：</em>Sakura ·
+          <em>相关：</em>后续若发布独立转换 App 或 LSPosed 模块，会在这里更新。
+        </p>
+      </div>
+    </article>
+
+    <footer class="footer">
+      <div class="container">
+        <div class="footer-inner">
+          <div class="footer-brand">
+            <div class="logo">
+              <span class="dot" aria-hidden="true"></span>
+              Aurora
+            </div>
+            <p>由 Sakura 维护。设计、逆向与生活中值得被留存的片段。</p>
+          </div>
+          <div class="footer-links">
+            <div class="footer-col">
+              <h4>导航</h4>
+              <ul>
+                <li><a href="../index.html">首页</a></li>
+                <li><a href="../blog.html">文章</a></li>
+                <li><a href="../about.html">关于</a></li>
+              </ul>
+            </div>
+            <div class="footer-col">
+              <h4>主题</h4>
+              <ul>
+                <li><a href="../blog.html">逆向</a></li>
+                <li><a href="../blog.html">设计</a></li>
+                <li><a href="../blog.html">工具</a></li>
+              </ul>
+            </div>
+            <div class="footer-col">
+              <h4>社交</h4>
+              <ul>
+                <li><a href="https://github.com/mikasakura" target="_blank" rel="noopener noreferrer">GitHub</a></li>
+                
+                <li><a href="feed.xml">RSS</a></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+        <div class="footer-bottom">
+          <span>© 2026 Sakura · Aurora. 保留所有权利。</span>
+          <span>用 ♥ 与静态页面构建</span>
+        </div>
+      </div>
+    </footer>
+
+    <script src="../js/main.js"></script>
+  </body>
+</html>

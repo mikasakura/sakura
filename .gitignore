@@ -1,0 +1,8 @@
+﻿# Local / tooling
+.mimocode/
+output/
+*.cjs
+*.tmp
+.DS_Store
+Thumbs.db
+__pycache__/
