@@ -1,6 +1,6 @@
 # Aurora · Sakura
 
-苹果风个人博客（静态站点），作者 **Sakura**。  
+个人博客（静态站点），作者 **Sakura**。  
 - 站点域名：**https://sakurayan.xyz**  
 - GitHub：[mikasakura](https://github.com/mikasakura)
 
